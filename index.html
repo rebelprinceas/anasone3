@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz Studio Pro v5.0</title>
+    <link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;800&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <style>
+        :root {
+            --bg-dark: #000000;
+            --card-bg: rgba(15, 15, 15, 0.8);
+            --accent-silver: #e0e0e0;
+            --gold-vibrant: linear-gradient(135deg, #FFD700 0%, #FFFACD 50%, #FF8C00 100%);
+            --correct-neon: #39FF14;
+            --border-glass: rgba(255, 255, 255, 0.1);
+            /* Silver Sheen on White */
+            --sheen-grad: linear-gradient(110deg, #ffffff 40%, #c0c0c0 50%, #ffffff 60%);
+        }
+
+        body, html { margin: 0; padding: 0; background: var(--bg-dark); font-family: 'Mukta', sans-serif; color: white; overflow-x: hidden; }
+
+        /* --- MOBILE-RESPONSIVE ADMIN PANEL --- */
+        #admin-panel { max-width: 1200px; margin: 20px auto; padding: 15px; box-sizing: border-box; }
+        .studio-header { text-align: center; margin-bottom: 30px; border-bottom: 1px solid #222; padding-bottom: 15px; }
+        .studio-grid { display: flex; flex-direction: column; gap: 20px; }
+        
+        @media (min-width: 900px) {
+            .studio-grid { flex-direction: row; align-items: flex-start; }
+            .editor-panel { flex: 0 0 400px; position: sticky; top: 20px; }
+            .list-panel { flex: 1; }
+        }
+
+        .panel-card { background: #0c0e12; padding: 20px; border-radius: 12px; border: 1px solid #222; }
+        h3 { margin: 0 0 15px 0; font-size: 14px; text-transform: uppercase; color: var(--accent-silver); letter-spacing: 2px; }
+
+        input, textarea, select { 
+            width: 100%; padding: 12px; margin: 8px 0; background: #000; border: 1px solid #333; 
+            color: white; border-radius: 8px; box-sizing: border-box; font-size: 16px; font-family: inherit;
+        }
+
+        .btn { padding: 15px; border: none; border-radius: 8px; cursor: pointer; font-weight: 800; width: 100%; font-size: 16px; transition: 0.3s; margin-top: 10px; }
+        .btn-add { background: var(--accent-silver); color: #000; }
+        .btn-launch { background: #fff; color: #000; }
+        .btn-download { background: #39FF14; color: #000; margin-top: 20px; display: none; }
+
+        .playlist-container { max-height: 350px; overflow-y: auto; background: #000; border: 1px solid #222; border-radius: 8px; margin-top: 10px; }
+        .playlist-table { width: 100%; border-collapse: collapse; }
+        .playlist-table td { padding: 12px; border-bottom: 1px solid #222; font-size: 14px; }
+
+        /* --- VIDEO VIEWPORT ENGINE --- */
+        #video-screen { display: none; width: 100vw; height: 100vh; position: relative; justify-content: center; align-items: center; background: #000; }
+        #video-viewport { 
+            width: 450px; height: 800px; position: relative; overflow: hidden; 
+            background: #000; display: flex; flex-direction: column; align-items: center;
+            border: 1px solid #111;
+        }
+
+        /* Twinkling Stars */
+        .star { position: absolute; background: white; border-radius: 50%; z-index: 2; box-shadow: 0 0 5px white; }
+
+        /* Header Area & Golden Pill */
+        .header-area { margin-top: 100px; z-index: 10; text-align: center; width: 100%; }
+        .pyq-pill {
+            display: inline-block; background: var(--gold-vibrant); color: #1a1a00; padding: 6px 20px; 
+            border-radius: 12px; /* Less curved corners */
+            font-weight: 800; font-size: 14px; opacity: 0;
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.6);
+            text-transform: uppercase; position: relative; overflow: hidden;
+        }
+        .pyq-pill::after {
+            content: ""; position: absolute; top: -50%; left: -150%; width: 200%; height: 200%;
+            background: linear-gradient(45deg, transparent, rgba(255,255,255,0.4), transparent);
+            transform: rotate(45deg); animation: pillShine 3s infinite;
+        }
+        @keyframes pillShine { 0% { left: -150%; } 100% { left: 150%; } }
+
+        /* SILVER SHEEN TEXT */
+        .sheen-text {
+            background: var(--sheen-grad);
+            background-size: 200% auto;
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: textShine 5s linear infinite;
+            font-weight: 800;
+            display: inline-block;
+        }
+        @keyframes textShine { to { background-position: 200% center; } }
+
+        /* Question Card */
+        .main-content { flex-grow: 1; display: flex; align-items: center; justify-content: center; width: 100%; z-index: 10; padding-bottom: 80px; }
+        .quiz-card { width: 82%; padding: 25px; background: var(--card-bg); backdrop-filter: blur(40px); border: 1px solid var(--border-glass); border-radius: 20px; text-align: center; }
+        
+        #d-question { font-size: 22px; line-height: 1.4; margin-bottom: 25px; }
+        .option { 
+            background: rgba(255, 255, 255, 0.03); padding: 15px; border-radius: 12px; 
+            border: 1px solid var(--border-glass); font-size: 19px; margin-bottom: 10px; 
+            text-align: left; opacity: 0; transform: translateY(15px);
+        }
+
+        /* Traffic Light Timer */
+        .timer-box { width: 100%; height: 6px; background: rgba(255,255,255,0.05); border-radius: 10px; margin-top: 25px; overflow: hidden; }
+        #timer-bar { width: 100%; height: 100%; background: #39FF14; transform-origin: left; }
+
+        /* Floating Controls */
+        .floating-controls { position: fixed; bottom: 20px; right: 20px; z-index: 1000; display: flex; gap: 10px; }
+        .ctrl-btn { background: #222; color: white; border: 1px solid #444; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+    <div id="admin-panel">
+        <div class="studio-header">
+            <h1 style="color: #fff; margin:0; letter-spacing: 4px;">STUDIO <span style="color:var(--accent-silver); font-weight:100;">PRO</span></h1>
+        </div>
+
+        <div class="studio-grid">
+            <div class="panel-card editor-panel">
+                <h3>Editor</h3>
+                <textarea id="qInput" placeholder="Enter Hindi Question..."></textarea>
+                <input id="in0" placeholder="Option A"><input id="in1" placeholder="Option B">
+                <input id="in2" placeholder="Option C"><input id="in3" placeholder="Option D">
+                <select id="correctIdx">
+                    <option value="0">Answer: A</option><option value="1">Answer: B</option>
+                    <option value="2">Answer: C</option><option value="3">Answer: D</option>
+                </select>
+                <div style="display:flex; gap:10px; align-items:center; margin: 10px 0;">
+                    <label style="font-size:14px;"><input type="checkbox" id="isPYQ"> PYQ Badge</label>
+                    <input id="pyqYear" placeholder="Year" style="margin:0;">
+                </div>
+                <div style="margin-top:10px;">
+                    <label style="font-size:12px; color:#777;">Time Limit: <b id="timeVal" style="color:var(--accent-silver)">10s</b></label>
+                    <input type="range" id="timeSlider" min="5" max="30" value="10" oninput="document.getElementById('timeVal').innerText=this.value+'s'">
+                </div>
+                <button class="btn btn-add" onclick="addQuestion()">ADD TO PLAYLIST</button>
+                <button class="btn btn-launch" onclick="startVideo()">LAUNCH PRODUCTION</button>
+                <button id="download-btn" class="btn btn-download" onclick="downloadVideo()">DOWNLOAD VIDEO (MP4)</button>
+            </div>
+
+            <div class="list-panel">
+                <div class="panel-card">
+                    <h3>Playlist (<span id="qCount">0</span>)</h3>
+                    <div class="playlist-container">
+                        <table class="playlist-table" id="listTable"><tbody></tbody></table>
+                    </div>
+                </div>
+                <div class="panel-card" style="margin-top:20px;">
+                    <h3>Bulk CSV</h3>
+                    <textarea id="csvInput" placeholder="Q,A,B,C,D,CorrectIdx,Year" style="height:60px;"></textarea>
+                    <button class="btn" style="background:#222; color:#fff; font-size:12px;" onclick="importCSV()">PROCESS CSV</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="video-screen">
+        <div id="video-viewport">
+            <div id="star-container"></div>
+            <div class="header-area"><div class="pyq-pill" id="pyq-pill"></div></div>
+            <div class="main-content">
+                <div class="quiz-card" id="main-card">
+                    <div class="question sheen-text" id="d-question"></div>
+                    <div id="options-wrap">
+                        <div class="option" id="opt0"><span class="sheen-text" id="txt0"></span></div>
+                        <div class="option" id="opt1"><span class="sheen-text" id="txt1"></span></div>
+                        <div class="option" id="opt2"><span class="sheen-text" id="txt2"></span></div>
+                        <div class="option" id="opt3"><span class="sheen-text" id="txt3"></span></div>
+                    </div>
+                    <div class="timer-box"><div id="timer-bar"></div></div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="floating-controls">
+            <button class="ctrl-btn" onclick="location.reload()">BACK</button>
+            <button class="ctrl-btn" style="background:var(--correct-neon); color:black;" id="rec-trigger">RECORD & SAVE</button>
+        </div>
+    </div>
+
+    <script>
+        let questions = JSON.parse(localStorage.getItem('studio_v5_final')) || [];
+        updateUI();
+
+        function addQuestion() {
+            const q = {
+                text: document.getElementById('qInput').value,
+                opts: [document.getElementById('in0').value, document.getElementById('in1').value, document.getElementById('in2').value, document.getElementById('in3').value],
+                correct: document.getElementById('correctIdx').value,
+                isPYQ: document.getElementById('isPYQ').checked,
+                year: document.getElementById('pyqYear').value,
+                time: document.getElementById('timeSlider').value
+            };
+            if(q.text) { questions.push(q); save(); }
+        }
+
+        function importCSV() {
+            const lines = document.getElementById('csvInput').value.split('\n');
+            const globalTime = document.getElementById('timeSlider').value;
+            lines.forEach(l => {
+                const p = l.split(',');
+                if(p.length >= 6) questions.push({ text: p[0], opts: [p[1],p[2],p[3],p[4]], correct: p[5].trim(), isPYQ: p[6] && p[6] !== "false", year: p[6], time: globalTime });
+            });
+            save();
+        }
+
+        function save() { localStorage.setItem('studio_v5_final', JSON.stringify(questions)); updateUI(); }
+        function updateUI() {
+            const b = document.querySelector('#listTable tbody'); b.innerHTML = '';
+            document.getElementById('qCount').innerText = questions.length;
+            questions.forEach((q, i) => {
+                b.innerHTML += `<tr><td>${i+1}</td><td>${q.text.slice(0,30)}...</td><td><button onclick="del(${i})" style="color:red; background:none; border:none; cursor:pointer;">❌</button></td></tr>`;
+            });
+        }
+        function del(i) { questions.splice(i,1); save(); }
+
+        // Star generation
+        const starBox = document.getElementById('star-container');
+        for(let i=0; i<300; i++) {
+            let s = document.createElement('div'); s.className = 'star';
+            let sz = Math.random()*2.2; s.style.width = sz+'px'; s.style.height = sz+'px';
+            s.style.left = Math.random()*100+'%'; s.style.top = Math.random()*100+'%';
+            starBox.appendChild(s);
+            gsap.to(s, { opacity: 0.1, duration: 1+Math.random()*2, repeat: -1, yoyo: true });
+        }
+
+        let cur = 0;
+        function startVideo() {
+            if(!questions.length) return alert("Playlist is empty!");
+            document.getElementById('admin-panel').style.display = 'none';
+            document.getElementById('video-screen').style.display = 'flex';
+            play();
+        }
+
+        function play() {
+            if(cur >= questions.length) return alert("All questions finished!");
+            const q = questions[cur];
+            const qTime = parseInt(q.time);
+
+            document.getElementById('d-question').innerText = q.text;
+            q.opts.forEach((t, i) => { 
+                document.getElementById(`txt${i}`).innerText = `${String.fromCharCode(65+i)}. ${t}`;
+                const el = document.getElementById(`opt${i}`);
+                // BUG FIX: Strict Reset
+                el.style.backgroundColor = "rgba(255, 255, 255, 0.03)";
+                el.style.borderColor = "var(--border-glass)";
+                el.style.boxShadow = "none";
+            });
+
+            const tl = gsap.timeline({ onComplete: () => { cur++; setTimeout(play, 2000); }});
+            tl.set(".option", { opacity: 0, y: 15 });
+            tl.set("#timer-bar", { scaleX: 1, backgroundColor: "#39FF14" });
+            tl.set("#pyq-pill", { opacity: 0 });
+
+            tl.fromTo("#main-card", { opacity: 0, scale: 0.95 }, { opacity: 1, scale: 1, duration: 0.7 });
+            if(q.isPYQ) {
+                document.getElementById('pyq-pill').innerText = q.year;
+                tl.to("#pyq-pill", { opacity: 1, duration: 0.5 }, "-=0.3");
+            }
+            tl.to(".option", { opacity: 1, y: 0, stagger: 0.2 });
+
+            // Color-Changing Timer (G -> Y -> R)
+            tl.to("#timer-bar", { scaleX: 0.4, backgroundColor: "#ffea00", duration: qTime * 0.6, ease: "none" }); 
+            tl.to("#timer-bar", { scaleX: 0, backgroundColor: "#ff4444", duration: qTime * 0.4, ease: "none" }); 
+            
+            // Neon Reveal
+            const correctID = `#opt${q.correct}`;
+            tl.to(correctID, { 
+                backgroundColor: "rgba(57, 255, 20, 0.3)", 
+                borderColor: "#39FF14", 
+                boxShadow: "0 0 15px rgba(57, 255, 20, 0.5)", 
+                duration: 0.4 
+            });
+            tl.to("#main-card", { opacity: 0, scale: 1.05, delay: 3, duration: 0.6 });
+        }
+
+        // --- DOWNLOAD / RECORDING LOGIC ---
+        document.getElementById('rec-trigger').addEventListener('click', async () => {
+            try {
+                const stream = await navigator.mediaDevices.getDisplayMedia({
+                    video: { cursor: "never" },
+                    audio: false
+                });
+                
+                const recorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp9' });
+                const chunks = [];
+                
+                recorder.ondataavailable = e => chunks.push(e.data);
+                recorder.onstop = () => {
+                    const blob = new Blob(chunks, { type: 'video/webm' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'Quiz_Production.webm';
+                    a.click();
+                    stream.getTracks().forEach(track => track.stop());
+                };
+                
+                recorder.start();
+                alert("Recording started! Please focus the quiz screen.");
+            } catch (err) {
+                alert("Recording failed: " + err);
+            }
+        });
+    </script>
+</body>
+</html>
